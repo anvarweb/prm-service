@@ -18,7 +18,7 @@ function AuthFooter() {
 function Shell({ children, title, subtitle }: { children: ReactNode; title: string; subtitle: string }) {
   return (
     <div className="auth-shell flex min-h-screen items-center justify-center p-4 pb-10">
-      <div className="w-full max-w-md">
+      <div className="w-full min-w-0 max-w-md">
         <div className="mb-4 text-center">
           <img src="images/prm-logo.png" alt="PRM ASSISTANCE" className="mx-auto mb-3 h-14 rounded-xl" />
           <h1 className="text-[22px] font-extrabold text-gray-100">{title}</h1>

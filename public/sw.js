@@ -1,7 +1,7 @@
 // PRM Service вЂ” service worker: РѕС„Р»Р°Р№РЅ-РєСЌС€
 // Р’РµСЂСЃРёСЋ РїРѕРґРЅРёРјР°С‚СЊ РїСЂРё РєР°Р¶РґРѕРј СЂРµР»РёР·Рµ: РёРЅР°С‡Рµ СѓСЃС‚Р°РЅРѕРІР»РµРЅРЅРѕРµ РїСЂРёР»РѕР¶РµРЅРёРµ
 // РїСЂРѕРґРѕР»Р¶Р°РµС‚ РѕС‚РґР°РІР°С‚СЊ СЃС‚Р°СЂС‹Р№ index.html РёР· РєСЌС€Р°.
-const CACHE_NAME = 'prm-service-v12';
+const CACHE_NAME = 'prm-service-v13';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './images/prm-logo.png'];
 
 self.addEventListener('install', (event) => {

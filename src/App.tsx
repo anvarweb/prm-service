@@ -180,6 +180,50 @@ function MainApp({
     return () => clearTimeout(t);
   }, [toastState]);
 
+  // ---------- Автоподгон под любой телефон: всё помещается по ширине ----------
+  // Меряем реальную ширину контента и при нехватке экрана пропорционально
+  // уменьшаем масштаб страницы (CSS zoom). zoom не ломает position: sticky/fixed
+  // и не попадает в печатный документ — бланк A4 печатается в своём масштабе.
+  useEffect(() => {
+    const root = document.documentElement;
+    let raf = 0;
+    let timer: number | undefined;
+    const fit = () => {
+      // Сначала zoom = 1, потом замер: clientWidth/scrollWidth при уменьшенном
+      // zoom возвращают уже масштабированные значения и формулу клинит.
+      // innerWidth не зависит от CSS zoom и не режет полосу прокрутки.
+      root.style.setProperty('zoom', '1');
+      const vw = window.innerWidth;
+      if (!vw) return;
+      const natural = root.scrollWidth;
+      if (natural > vw + 0.5) {
+        root.style.setProperty('zoom', String(Math.max(0.55, Math.min(1, vw / natural))));
+      } else {
+        root.style.removeProperty('zoom');
+      }
+    };
+    const schedule = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(fit, 150);
+      });
+    };
+    fit();
+    window.addEventListener('resize', schedule);
+    window.addEventListener('orientationchange', schedule);
+    const mo = new MutationObserver(schedule);
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
+    return () => {
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('orientationchange', schedule);
+      mo.disconnect();
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      root.style.removeProperty('zoom');
+    };
+  }, []);
+
   // ---------- Периоды ----------
   const [shiftModalOpen, setShiftModalOpen] = useState(false);
   const [shiftStart, setShiftStart] = useState('');

@@ -462,7 +462,7 @@ export default function ActScreen({
 
       {/* Графы 1–16, компактно в две колонки */}
       <Card className="space-y-1.5">
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {/* 1. Рейс — во всю ширину */}
           <div className="col-span-2 flex items-center gap-1.5 rounded-lg border border-gray-800 bg-gray-950 px-2 py-1">
             <span className="w-[104px] shrink-0 text-[10px] leading-tight text-gray-400">
