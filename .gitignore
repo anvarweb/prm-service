@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.log
+dev.pid
+.authcheck/
+server/dist/
+server/data/
+.zwork/
+Акт_по_образцу_*.pdf

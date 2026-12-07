@@ -1,0 +1,11 @@
+{
+  "name": "prm-service-server",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node ../node_modules/typescript/bin/tsc -p tsconfig.json",
+    "test": "node --test",
+    "start": "node dist/index.js"
+  }
+}

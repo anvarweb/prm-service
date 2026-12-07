@@ -1,0 +1,304 @@
+@import "tailwindcss";
+
+@theme {
+  --color-gray-50: #f6f7f9;
+  --color-gray-100: #eceef3;
+  --color-gray-200: #d6dae4;
+  --color-gray-300: #b3bacb;
+  --color-gray-400: #8b95ab;
+  --color-gray-500: #69748c;
+  --color-gray-600: #4d5770;
+  --color-gray-700: #343d54;
+  --color-gray-800: #232b3e;
+  --color-gray-900: #171d2b;
+  --color-gray-950: #0d111b;
+
+  --color-indigo-50: #eef2ff;
+  --color-indigo-100: #e0e7ff;
+  --color-indigo-200: #c7d2fe;
+  --color-indigo-300: #a5b4fc;
+  --color-indigo-400: #8b9cfb;
+  --color-indigo-500: #6a78f5;
+  --color-indigo-600: #4f5bd5;
+  --color-indigo-700: #414cb4;
+  --color-indigo-800: #353e91;
+  --color-indigo-900: #2c3373;
+  --color-indigo-950: #1b2047;
+
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065f46;
+  --color-emerald-900: #064e3b;
+  --color-emerald-950: #022c22;
+
+  --color-amber-300: #fcd34d;
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #f59e0b;
+  --color-amber-600: #d97706;
+  --color-amber-700: #b45309;
+  --color-amber-800: #92400e;
+  --color-amber-900: #78350f;
+
+  --color-red-300: #fca5a5;
+  --color-red-400: #f87171;
+  --color-red-500: #ef4444;
+  --color-red-600: #dc2626;
+  --color-red-800: #991b1b;
+  --color-red-900: #7f1d1d;
+  --color-red-950: #450a0a;
+  --color-rose-300: #fda4af;
+  --color-rose-500: #f43f5e;
+  --color-rose-600: #e11d48;
+  --color-rose-700: #be123c;
+  --color-rose-800: #9f1239;
+  --color-rose-900: #881337;
+  --color-rose-950: #4c0519;
+
+  --color-purple-300: #c4b5fd;
+  --color-purple-500: #a78bfa;
+  --color-purple-600: #8b5cf6;
+  --color-purple-700: #7c3aed;
+  --color-purple-800: #6d28d9;
+  --color-purple-900: #5b21b6;
+  --color-purple-950: #3b0764;
+  --color-cyan-200: #a5f3fc;
+  --color-cyan-300: #67e8f9;
+  --color-cyan-400: #22d3ee;
+  --color-cyan-600: #0891b2;
+  --color-cyan-700: #0e7490;
+  --color-cyan-900: #164e63;
+  --color-sky-300: #7dd3fc;
+  --color-sky-400: #38bdf8;
+  --color-sky-600: #0284c7;
+  --color-sky-900: #0c4a6e;
+  --color-orange-300: #fdba74;
+  --color-orange-600: #ea580c;
+  --color-orange-900: #7c2d12;
+  --color-teal-700: #0f766e;
+  --color-blue-400: #60a5fa;
+  --color-blue-600: #2563eb;
+  --color-blue-900: #1e3a8a;
+  --color-pink-600: #db2777;
+
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.5rem;
+}
+
+html {
+  font-size: 18px;
+  background-color: #0d111b;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: #0d111b;
+  color: #eceef3;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font-family: inherit;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+/* Тонкие скроллбары */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #343d54;
+  border-radius: 3px;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #343d54 transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Экраны входа ---------- */
+.auth-shell {
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 600px at 50% -10%, rgba(79, 91, 213, 0.28), transparent 60%),
+    radial-gradient(900px 500px at 50% 110%, rgba(16, 185, 129, 0.16), transparent 60%),
+    #0d111b;
+}
+
+.auth-card {
+  background: rgba(23, 29, 43, 0.92);
+  border: 1px solid #232b3e;
+  border-radius: 1.5rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.notice-box {
+  background: rgba(6, 78, 59, 0.35);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 1rem;
+}
+
+.field-input {
+  width: 100%;
+  background: #0d111b;
+  border: 1px solid #343d54;
+  border-radius: 0.6rem;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.9375rem;
+  color: #eceef3;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.field-input::placeholder {
+  color: #4d5770;
+}
+.field-input:focus {
+  border-color: #6a78f5;
+  box-shadow: 0 0 0 3px rgba(106, 120, 245, 0.25);
+}
+.field-input:disabled {
+  opacity: 0.55;
+}
+
+.primary-btn {
+  width: 100%;
+  background: #4f5bd5;
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 1rem;
+  padding: 0.75rem 1rem;
+  box-shadow: 0 10px 24px rgba(79, 91, 213, 0.35);
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+.primary-btn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+.primary-btn:disabled {
+  opacity: 0.5;
+}
+
+/* ---------- Табы и чипы ---------- */
+.tab-active {
+  background: rgba(79, 91, 213, 0.22);
+  color: #c7d2fe;
+  border: 1px solid rgba(79, 91, 213, 0.55);
+}
+.chip-active {
+  background: #4f5bd5;
+  color: #ffffff;
+  border: 1px solid #6a78f5;
+}
+.chip-idle {
+  background: #171d2b;
+  color: #8b95ab;
+  border: 1px solid #232b3e;
+}
+.post-choice {
+  background: #171d2b;
+  border: 1px solid #232b3e;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+.post-choice:active {
+  transform: scale(0.975);
+}
+
+/* ---------- Сканер ---------- */
+@keyframes scanner-beam {
+  0% {
+    top: 8%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    top: 92%;
+    opacity: 0;
+  }
+}
+.scanner-beam {
+  animation: scanner-beam 2.4s linear infinite;
+}
+
+@keyframes scanner-ring {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.scanner-ring {
+  animation: scanner-ring 2.2s ease-in-out infinite;
+}
+
+@keyframes scan-flash {
+  0% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.scan-flash {
+  animation: scan-flash 0.45s ease-out forwards;
+}
+
+/* ---------- Печать акта ---------- */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #act-paper,
+  #act-paper * {
+    visibility: visible;
+  }
+  #act-paper {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 794px !important;
+    box-shadow: none !important;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+  }
+}
