@@ -41,7 +41,6 @@ function emptyDraft(agentName: string): ActEntry {
     ambuliftDepartTime: '',
     serviceEnd: '',
     conditions: '',
-    notes: '',
     deboardedCount: '',
     refusedCount: '',
     passengers: [emptyPax()],
@@ -249,7 +248,6 @@ export default function ActScreen({
   pushRow('boarding', true);
   pushRow('serviceEnd', true);
   pushRow('conditions', true);
-  pushRow('notes', true);
   const nOf = (key: string): number => rows.find((r) => r.key === key)?.n || 0;
 
   // ---------- Datalist из прошлых актов ----------
@@ -585,13 +583,6 @@ export default function ActScreen({
               ))}
             </select>
           </div>
-          {/* 16. Примечания — во всю ширину */}
-          <div className="col-span-2 flex items-center gap-1.5 rounded-lg border border-gray-800 bg-gray-950 px-2 py-1">
-            <span className="w-[104px] shrink-0 text-[10px] leading-tight text-gray-400">
-              {nOf('notes')}. Примечания
-            </span>
-            <input className="field-input" value={draft.notes || ''} onChange={(e) => set('notes', e.target.value)} />
-          </div>
         </div>
       </Card>
 
@@ -751,12 +742,13 @@ export default function ActScreen({
             fontSize: 13,
             lineHeight: 1.35,
             // Геометрия снята с образца «Правильный Акт» (794×1080) попиксельно:
-            // заголовок с 35 px, снизу поля листа. Строка 13 удалена — высота
-            // листа уменьшена на её высоту 25 px (1080 − 25 = 1055 px).
+            // заголовок с 35 px, снизу поля листа. Строки «Время отгона
+            // амбулифта» (25 px) и «Примечания» (24 px) удалены:
+            // 1080 − 49 = 1031 px.
             padding: '35px 44px 45px',
             // если пассажиров много и таблица выше — бланк вырастает, но
             // остаётся на одном листе A4 (лимит 1123 px)
-            minHeight: 1055,
+            minHeight: 1031,
             boxSizing: 'border-box',
           }}
         >
@@ -871,8 +863,8 @@ const paperLine: CSSProperties = {
   verticalAlign: 'baseline',
 };
 
-// 16 граф бумажного бланка (строку «Время отгона амбулифта» убрали —
-// нумерация графа 13 и далее сдвинулась на одну вверх).
+// 15 граф бумажного бланка (по просьбе пользователя убраны «Время отгона
+// амбулифта» и «Примечания»; нумерация последующих граф сдвинулась вверх).
 // Геометрия каждой строки скопирована с образца «Правильный Акт» (794×1080):
 // heights — высоты строк (нижняя линия строки на y из образца), lineLeft — где
 // начинается линия после названия графы, текст сидит ПРЯМО НА линии.
@@ -892,7 +884,6 @@ const BLANK_ROWS = [
   { h: 24, line: 202 },
   { h: 30, line: 186 },
   { h: 20, line: 202 },
-  { h: 24, line: 92 },
 ];
 
 function PaperBlank({ draft }: { draft: ActEntry }) {
@@ -914,7 +905,6 @@ function PaperBlank({ draft }: { draft: ActEntry }) {
     ['Время окончания обслуживания', draft.serviceEnd || '', null],
     ['Условия обслуживания рейса', draft.conditions, null],
     ['Время окончания обслуживания', draft.serviceEnd || '', null],
-    ['Примечания', draft.notes || '', null],
   ];
   return (
     <div>
