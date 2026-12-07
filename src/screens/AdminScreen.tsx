@@ -405,14 +405,18 @@ function PeopleTab({
               <select
                 className="field-input mt-2 !py-1.5"
                 value={u.role}
-                disabled={creator}
+                disabled={creator || u.role === 'admin'}
                 onChange={(e) =>
                   run(() => {
                     changeRole(users, currentUserId, u.id, e.target.value as Role);
                   })
                 }
               >
-                {(['admin', 'brigadier', 'agent', 'reception'] as Role[]).map((r) => (
+                {(
+                  u.role === 'admin'
+                    ? (['admin', 'brigadier', 'agent', 'reception'] as Role[])
+                    : (['brigadier', 'agent', 'reception'] as Role[])
+                ).map((r) => (
                   <option key={r} value={r}>
                     {ROLE_LABELS[r]}
                   </option>
@@ -449,7 +453,7 @@ function PeopleTab({
               value={newUser.role}
               onChange={(e) => setNewUser({ ...newUser, role: e.target.value as Role })}
             >
-              {(['agent', 'brigadier', 'reception', 'admin'] as Role[]).map((r) => (
+              {(['agent', 'brigadier', 'reception'] as Role[]).map((r) => (
                 <option key={r} value={r}>
                   {ROLE_LABELS[r]}
                 </option>

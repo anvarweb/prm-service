@@ -1,4 +1,5 @@
 // ===== Внутренний канал: WebRTC DataChannel, один на всё приложение =====
+import { deflateToString, inflateFromString } from './pakoShim';
 import { generateId } from './store';
 import type { Post } from './posts';
 
@@ -27,9 +28,30 @@ export function encodeDesc(desc: RTCSessionDescription): string {
   return btoa(encodeURIComponent(JSON.stringify({ t: desc.type, s: desc.sdp })));
 }
 
+// Компактный код для QR: SDP сжимается deflate — обычный код слишком длинный
+// и в QR-код не помещается (лимит ~2.9 КБ, сжатый SDP — 500–900 Б).
+const QR_PREFIX = 'PRMZ1:';
+
+export function encodeDescCompact(desc: RTCSessionDescription): string {
+  return QR_PREFIX + deflateToString(JSON.stringify({ t: desc.type, s: desc.sdp }));
+}
+
 export function decodeDesc(code: string): RTCSessionDescriptionInit | null {
   try {
-    const json = JSON.parse(decodeURIComponent(atob(code.trim())));
+    const raw = code.trim();
+    if (raw.startsWith(QR_PREFIX)) {
+      const json = JSON.parse(inflateFromString(raw.slice(QR_PREFIX.length)));
+      if (
+        json &&
+        typeof json === 'object' &&
+        (json.t === 'offer' || json.t === 'answer') &&
+        typeof json.s === 'string'
+      ) {
+        return { type: json.t, sdp: json.s };
+      }
+      return null;
+    }
+    const json = JSON.parse(decodeURIComponent(atob(raw)));
     if (
       json &&
       typeof json === 'object' &&

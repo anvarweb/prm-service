@@ -1,5 +1,5 @@
 // ===== Акт обслуживания: компактный экран + точный печатный бланк =====
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { companionSeqsOf, generateId, realDateStr } from '../data/store';
 import type { ActEntry, ActPassenger, AppData, FlightBlock } from '../data/store';
@@ -512,19 +512,41 @@ export default function ActScreen({
               <option value="dep">Вылет</option>
               <option value="arr">Прилёт</option>
             </select>
-            {timeField(
-              (draft.planRole || 'dep') === 'dep' ? draft.depPlan : draft.arrPlan,
-              (v) => ((draft.planRole || 'dep') === 'dep' ? set('depPlan', v) : set('arrPlan', v))
-            )}
+            <>
+              {timeField(
+                (draft.planRole || 'dep') === 'dep' ? draft.depPlan : draft.arrPlan,
+                (v) => ((draft.planRole || 'dep') === 'dep' ? set('depPlan', v) : set('arrPlan', v))
+              )}
+              <Btn
+                variant="default"
+                className="!px-1.5 !py-1 text-[10px]"
+                onClick={() =>
+                  (draft.planRole || 'dep') === 'dep' ? set('depPlan', nowHM()) : set('arrPlan', nowHM())
+                }
+              >
+                ⏱
+              </Btn>
+            </>
           </div>
           {/* 4. Факт */}
           {cell(
             'fact',
             `Факт — ${(draft.planRole || 'dep') === 'dep' ? 'вылет' : 'прилёт'}`,
-            timeField(
-              (draft.planRole || 'dep') === 'dep' ? draft.depFact : draft.arrFact,
-              (v) => ((draft.planRole || 'dep') === 'dep' ? set('depFact', v) : set('arrFact', v))
-            )
+            <>
+              {timeField(
+                (draft.planRole || 'dep') === 'dep' ? draft.depFact : draft.arrFact,
+                (v) => ((draft.planRole || 'dep') === 'dep' ? set('depFact', v) : set('arrFact', v))
+              )}
+              <Btn
+                variant="default"
+                className="!px-1.5 !py-1 text-[10px]"
+                onClick={() =>
+                  (draft.planRole || 'dep') === 'dep' ? set('depFact', nowHM()) : set('arrFact', nowHM())
+                }
+              >
+                ⏱
+              </Btn>
+            </>
           )}
           {/* 5–7 */}
           {cell(
@@ -557,14 +579,67 @@ export default function ActScreen({
               </Btn>
             </>
           )}
-          {vis.showBorder && cell('border', 'Таможня/граница', timeField(draft.borderTime, (v) => set('borderTime', v)))}
+          {vis.showBorder &&
+            cell(
+              'border',
+              'Таможня/граница',
+              <>
+                {timeField(draft.borderTime, (v) => set('borderTime', v))}
+                <Btn
+                  variant="default"
+                  className="!px-1.5 !py-1 text-[10px]"
+                  onClick={() => set('borderTime', nowHM())}
+                >
+                  ⏱
+                </Btn>
+              </>
+            )}
           {vis.showAmbulift &&
             cell('ambulift', 'Приб. на МС амбул.', timeField(draft.ambuliftTime, (v) => set('ambuliftTime', v)))}
-          {cell('msAircraft', 'Приб. на МС ВС', timeField(draft.msAircraftTime || '', (v) => set('msAircraftTime', v)))}
+          {cell(
+            'msAircraft',
+            'Приб. на МС ВС',
+            <>
+              {timeField(draft.msAircraftTime || '', (v) => set('msAircraftTime', v))}
+              <Btn
+                variant="default"
+                className="!px-1.5 !py-1 text-[10px]"
+                onClick={() => set('msAircraftTime', nowHM())}
+              >
+                ⏱
+              </Btn>
+            </>
+          )}
           {vis.showAmbulift &&
             cell('ambuliftDock', 'Подгон амбул.', timeField(draft.ambuliftDockTime || '', (v) => set('ambuliftDockTime', v)))}
-          {cell('boarding', 'Посадка/снятие', timeField(draft.boardingTime, (v) => set('boardingTime', v)))}
-          {cell('serviceEnd', 'Окончание обслуж.', timeField(draft.serviceEnd || '', (v) => set('serviceEnd', v)))}
+          {cell(
+            'boarding',
+            'Посадка/снятие',
+            <>
+              {timeField(draft.boardingTime, (v) => set('boardingTime', v))}
+              <Btn
+                variant="default"
+                className="!px-1.5 !py-1 text-[10px]"
+                onClick={() => set('boardingTime', nowHM())}
+              >
+                ⏱
+              </Btn>
+            </>
+          )}
+          {cell(
+            'serviceEnd',
+            'Окончание обслуж.',
+            <>
+              {timeField(draft.serviceEnd || '', (v) => set('serviceEnd', v))}
+              <Btn
+                variant="default"
+                className="!px-1.5 !py-1 text-[10px]"
+                onClick={() => set('serviceEnd', nowHM())}
+              >
+                ⏱
+              </Btn>
+            </>
+          )}
 
           {/* 15. Условия — во всю ширину */}
           <div className="col-span-2 flex items-center gap-1.5 rounded-lg border border-gray-800 bg-gray-950 px-2 py-1">
@@ -729,28 +804,15 @@ export default function ActScreen({
         </Btn>
       </div>
 
+      {/* Предпросмотр: тот же бумажный бланк в уменьшенном виде, подгоняется под экран */}
+      <PaperPreview draft={draft} />
+
       {/* Скрытый печатный бланк A4 — точный формат бумажного акта */}
       <div style={{ position: 'fixed', top: 0, left: -10000, width: 794 }} aria-hidden>
         <div
           id="act-paper"
           ref={paperRef}
-          style={{
-            width: 794,
-            background: '#ffffff',
-            color: '#000000',
-            fontFamily: "'Times New Roman', Times, serif",
-            fontSize: 13,
-            lineHeight: 1.35,
-            // Геометрия снята с образца «Правильный Акт» (794×1080) попиксельно:
-            // заголовок с 35 px, снизу поля листа. Строки «Время отгона
-            // амбулифта» (25 px) и «Примечания» (24 px) удалены:
-            // 1080 − 49 = 1031 px.
-            padding: '35px 44px 45px',
-            // если пассажиров много и таблица выше — бланк вырастает, но
-            // остаётся на одном листе A4 (лимит 1123 px)
-            minHeight: 1031,
-            boxSizing: 'border-box',
-          }}
+          style={paperStyle}
         >
           <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 15, lineHeight: '20px', marginBottom: 8 }}>
             Акт обслуживания пассажиров с ограниченной подвижностью в а/п Домодедово
@@ -759,15 +821,24 @@ export default function ActScreen({
             <span style={{ position: 'absolute', left: 110, top: 8.2, whiteSpace: 'nowrap' }}>
               Дата/<i>date</i>
             </span>
-            <span style={{ position: 'absolute', left: 173, width: 411, top: 0.9 }}>{draft.date}</span>
+            <FitText
+              text={draft.date}
+              style={{ position: 'absolute', left: 173, width: 411, top: 0.9 }}
+            />
             <div style={{ position: 'absolute', left: 167, width: 423, bottom: 0, borderBottom: '1px solid #000' }} />
           </div>
           <PaperBlank draft={draft} />
           <div style={{ position: 'relative', height: 33 }}>
             <b style={{ position: 'absolute', left: 0, top: 21.2 }}>снято пассажиров</b>
-            <span style={{ position: 'absolute', left: 126, width: 117, top: 11.9 }}>{draft.deboardedCount}</span>
+            <FitText
+              text={draft.deboardedCount || ''}
+              style={{ position: 'absolute', left: 126, width: 117, top: 11.9 }}
+            />
             <b style={{ position: 'absolute', left: 264, top: 21.2 }}>отказ от обслуживания</b>
-            <span style={{ position: 'absolute', left: 420, width: 124, top: 11.9 }}>{draft.refusedCount}</span>
+            <FitText
+              text={draft.refusedCount || ''}
+              style={{ position: 'absolute', left: 420, width: 124, top: 11.9 }}
+            />
             <div style={{ position: 'absolute', left: 120, width: 130, bottom: 0, borderBottom: '1px solid #000' }} />
             <div style={{ position: 'absolute', left: 414, width: 130, bottom: 0, borderBottom: '1px solid #000' }} />
           </div>
@@ -832,6 +903,24 @@ export default function ActScreen({
   );
 }
 
+// Стили бумажного бланка A4: единые для скрытого печатного бланка и предпросмотра
+const paperStyle: CSSProperties = {
+  width: 794,
+  background: '#ffffff',
+  color: '#000000',
+  fontFamily: "'Times New Roman', Times, serif",
+  fontSize: 13,
+  lineHeight: 1.35,
+  // Геометрия снята с образца «Правильный Акт» (794×1080) попиксельно:
+  // заголовок с 35 px, снизу поля листа. Строки «Время отгона амбулифта»
+  // (25 px) и «Примечания» (24 px) удалены: 1080 − 49 = 1031 px.
+  padding: '35px 44px 45px',
+  // если пассажиров много и таблица выше — бланк вырастает, но остаётся
+  // на одном листе A4 (лимит 1123 px)
+  minHeight: 1031,
+  boxSizing: 'border-box',
+};
+
 const paperTh: CSSProperties = {
   border: '1px solid #000',
   padding: '5px 6px',
@@ -862,6 +951,82 @@ const paperLine: CSSProperties = {
   margin: '0 6px',
   verticalAlign: 'baseline',
 };
+
+// Значение графы: если текст длиннее поля — шрифт уменьшается (автоподгон),
+// строка остаётся однострочной и больше не «плывет» через линию.
+function FitText({ text, style }: { text: string; style: CSSProperties }) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.fontSize = '';
+    let guard = 0;
+    while (el.scrollWidth > el.clientWidth && guard++ < 20) {
+      const fs = parseFloat(getComputedStyle(el).fontSize || '13');
+      if (fs <= 7) break;
+      el.style.fontSize = `${fs - 0.5}px`;
+    }
+  }, [text]);
+  return (
+    <span ref={ref} style={{ ...style, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+      {text}
+    </span>
+  );
+}
+
+// Предпросмотр: копия скрытого печатного бланка (#act-paper), ужатая под ширину
+// экрана — акт выглядит как «Правильный Акт», только в уменьшенном виде.
+function PaperPreview({ draft }: { draft: ActEntry }) {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [scale, setScale] = useState(0.42);
+  const [innerH, setInnerH] = useState(1080);
+
+  // Копируем содержимое бланка после того, как отработал автоподгон текста
+  useLayoutEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      const src = document.getElementById('act-paper');
+      const dst = contentRef.current;
+      if (src && dst && dst.innerHTML !== src.innerHTML) dst.innerHTML = src.innerHTML;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [draft]);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const upd = () => {
+      if (box.clientWidth > 0) setScale(Math.max(0.3, Math.min(1, (box.clientWidth - 2) / 794)));
+      const c = contentRef.current;
+      if (c && c.offsetHeight > 0) setInnerH(c.offsetHeight);
+    };
+    upd();
+    const ro = new ResizeObserver(upd);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <Card className="space-y-1.5">
+      <div className="text-[14px] font-bold text-gray-200">
+        📄 Предпросмотр акта — как «Правильный Акт», в уменьшенном виде
+      </div>
+      <div
+        ref={boxRef}
+        style={{
+          height: Math.round(innerH * scale),
+          overflow: 'hidden',
+          background: '#ffffff',
+          borderRadius: 8,
+        }}
+      >
+        <div style={{ width: 794, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+          <div ref={contentRef} style={paperStyle} />
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 // 15 граф бумажного бланка (по просьбе пользователя убраны «Время отгона
 // амбулифта» и «Примечания»; нумерация последующих граф сдвинулась вверх).
@@ -920,17 +1085,10 @@ function PaperBlank({ draft }: { draft: ActEntry }) {
             <span style={{ position: 'absolute', left: 0, top, whiteSpace: 'nowrap' }}>
               {i + 1}. {label}
             </span>
-            <span
-              style={{
-                position: 'absolute',
-                left: row.line + 4,
-                right: 0,
-                top: vtop,
-                wordBreak: 'break-word',
-              }}
-            >
-              {value}
-            </span>
+            <FitText
+              text={value}
+              style={{ position: 'absolute', left: row.line + 4, right: 0, top: vtop }}
+            />
             {eng && (
               <div style={{ position: 'absolute', left: 16, top: 3.9, fontStyle: 'italic', fontSize: 11 }}>
                 {eng}

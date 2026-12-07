@@ -1,7 +1,10 @@
 // ===== 📞 Связь — звонок и чат (P2P WebRTC) =====
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { deflateToString, inflateFromString } from '../data/pakoShim';
 import { fullName, loadUsers } from '../data/auth';
 import type { User } from '../data/auth';
+import ScannerModal from '../components/ScannerModal';
 import { Btn, Card, cx } from '../ui';
 
 type Mode = 'none' | 'inviter' | 'acceptor' | 'p2p';
@@ -12,28 +15,32 @@ const ICE_SERVERS: RTCIceServer[] = [
 ];
 const ICE_TIMEOUT_MS = 4000;
 
+// Компактный код: deflate + base64 с префиксом. Обычный SDP (1.5–3 КБ) в
+// QR-код не помещается (лимит ~2.9 КБ), сжатый — 500–900 Б. Старые текстовые
+// коды без префикса тоже читаются — совместимость сохранена.
+const QR_PREFIX = 'PRMZ1:';
+
 function encodeDesc(desc: RTCSessionDescription): string {
-  return btoa(encodeURIComponent(JSON.stringify({ t: desc.type, s: desc.sdp })));
+  return QR_PREFIX + deflateToString(JSON.stringify({ t: desc.type, s: desc.sdp }));
 }
 
 function decodeDesc(code: string): RTCSessionDescriptionInit | null {
   try {
-    const json: unknown = JSON.parse(decodeURIComponent(atob(code.trim())));
-    if (
-      json &&
-      typeof json === 'object' &&
-      (json as { t?: unknown }).t === 'offer' &&
-      typeof (json as { s?: unknown }).s === 'string'
-    ) {
-      return { type: 'offer', sdp: (json as { s: string }).s };
+    const raw = code.trim();
+    let json: unknown;
+    if (raw.startsWith(QR_PREFIX)) {
+      json = JSON.parse(inflateFromString(raw.slice(QR_PREFIX.length)));
+    } else {
+      json = JSON.parse(decodeURIComponent(atob(raw)));
     }
+    const obj = json as { t?: unknown; s?: unknown };
     if (
-      json &&
-      typeof json === 'object' &&
-      (json as { t?: unknown }).t === 'answer' &&
-      typeof (json as { s?: unknown }).s === 'string'
+      obj &&
+      typeof obj === 'object' &&
+      (obj.t === 'offer' || obj.t === 'answer') &&
+      typeof obj.s === 'string'
     ) {
-      return { type: 'answer', sdp: (json as { s: string }).s };
+      return { type: obj.t, sdp: obj.s };
     }
     return null;
   } catch {
@@ -92,6 +99,8 @@ export default function CallsScreen({
   const [answerCode, setAnswerCode] = useState('');
   const [incomingInvite, setIncomingInvite] = useState('');
   const [incomingAnswer, setIncomingAnswer] = useState('');
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanTarget, setScanTarget] = useState<'invite' | 'answer'>('invite');
 
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
@@ -266,9 +275,9 @@ export default function CallsScreen({
     }
   };
 
-  const attachAnswer = async () => {
+  const attachAnswer = async (codeArg?: string) => {
     try {
-      const desc = decodeDesc(incomingAnswer);
+      const desc = decodeDesc(codeArg ?? incomingAnswer);
       if (!desc || desc.type !== 'answer' || !pcRef.current) {
         throw new Error('Код-ответ не подошёл — он должен быть ответом именно на ваш код приглашения.');
       }
@@ -281,9 +290,9 @@ export default function CallsScreen({
     }
   };
 
-  const acceptInvite = async () => {
+  const acceptInvite = async (codeArg?: string) => {
     try {
-      const desc = decodeDesc(incomingInvite);
+      const desc = decodeDesc(codeArg ?? incomingInvite);
       if (!desc || desc.type !== 'offer') {
         throw new Error('Приглашение не подошло — запросите свежий код у партнёра.');
       }
@@ -463,10 +472,20 @@ export default function CallsScreen({
           <div className="pt-1 text-[12px] font-bold text-gray-400">📥 Присоединиться по коду приглашения</div>
           <textarea
             className="field-input h-20 font-mono text-[11px]"
-            placeholder="Вставьте код приглашения"
+            placeholder="Вставьте код приглашения — или отсканируйте QR камерой"
             value={incomingInvite}
             onChange={(e) => setIncomingInvite(e.target.value)}
           />
+          <Btn
+            variant="default"
+            className="w-full"
+            onClick={() => {
+              setScanTarget('invite');
+              setScanOpen(true);
+            }}
+          >
+            📷 Отсканировать QR приглашения
+          </Btn>
           <Btn
             variant="default"
             className="w-full"
@@ -490,6 +509,22 @@ export default function CallsScreen({
           />
           <Btn variant="default" className="w-full" onClick={() => void copyCode(inviteCode, 'Код приглашения')}>
             📋 Копировать код приглашения
+          </Btn>
+          <div className="flex flex-col items-center gap-1.5 rounded-xl bg-white p-3">
+            <QRCodeSVG value={inviteCode} size={252} level="L" bgColor="#ffffff" fgColor="#111827" />
+            <div className="text-center text-[11px] font-semibold text-gray-700">
+              QR приглашения — партнёр в «📞 Звонки» жмёт «📷 Отсканировать QR приглашения»
+            </div>
+          </div>
+          <Btn
+            variant="default"
+            className="w-full"
+            onClick={() => {
+              setScanTarget('answer');
+              setScanOpen(true);
+            }}
+          >
+            📷 Сосканировать код-ответ партнёра
           </Btn>
           <textarea
             className="field-input h-16 font-mono text-[11px]"
@@ -516,6 +551,12 @@ export default function CallsScreen({
           <Btn variant="default" className="w-full" onClick={() => void copyCode(answerCode, 'Код-ответ')}>
             📋 Копировать код-ответ
           </Btn>
+          <div className="flex flex-col items-center gap-1.5 rounded-xl bg-white p-3">
+            <QRCodeSVG value={answerCode} size={252} level="L" bgColor="#ffffff" fgColor="#111827" />
+            <div className="text-center text-[11px] font-semibold text-gray-700">
+              QR код-ответа — инициатор жмёт «📷 Сосканировать код-ответ партнёра»
+            </div>
+          </div>
         </Card>
       )}
 
@@ -608,6 +649,20 @@ export default function CallsScreen({
         </p>
       </Card>
       <div className="pb-2" />
+      <ScannerModal
+        open={scanOpen}
+        onClose={() => setScanOpen(false)}
+        onScan={(text) => {
+          setScanOpen(false);
+          if (scanTarget === 'invite') {
+            setIncomingInvite(text);
+            void acceptInvite(text);
+          } else {
+            setIncomingAnswer(text);
+            void attachAnswer(text);
+          }
+        }}
+      />
     </div>
   );
 }
