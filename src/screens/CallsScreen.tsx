@@ -11,9 +11,27 @@ type Mode = 'none' | 'inviter' | 'acceptor' | 'p2p';
 type CallStatus = 'setup' | 'local' | 'connecting' | 'connected' | 'failed';
 
 const ICE_SERVERS: RTCIceServer[] = [
-  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  {
+    urls: [
+      'stun:stun.l.google.com:19302',
+      'stun:stun1.l.google.com:19302',
+      'stun:stun.cloudflare.com:3478',
+    ],
+  },
+  // Публичный TURN: без него звонок не соединяется между разными сетями
+  // (домашний Wi-Fi ↔ мобильный интернет), когда STUN не пробивает NAT.
+  {
+    urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443'],
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
+  {
+    urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
 ];
-const ICE_TIMEOUT_MS = 4000;
+const ICE_TIMEOUT_MS = 8000;
 
 // Компактный код: deflate + base64 с префиксом. Обычный SDP (1.5–3 КБ) в
 // QR-код не помещается (лимит ~2.9 КБ), сжатый — 500–900 Б. Старые текстовые
@@ -48,9 +66,17 @@ function decodeDesc(code: string): RTCSessionDescriptionInit | null {
   }
 }
 
+// Ждём ICE-кандидаты: либо полный сбор (complete), либо «тишина» 1.2 с после
+// последнего кандидата при наличии и локальных, и внешних (srflx/relay).
+// Раньше ждали всего 4 с — на телефоне код уходил почти без кандидатов и
+// соединение висело в «настройке» навсегда.
 function waitIce(pc: RTCPeerConnection, ms = ICE_TIMEOUT_MS): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
   return new Promise((resolve) => {
+    let lastCandidateAt = 0;
+    let hasLocal = false;
+    let hasReflexive = false;
+    let quiet: number | null = null;
     const done = () => {
       cleanup();
       resolve();
@@ -59,11 +85,27 @@ function waitIce(pc: RTCPeerConnection, ms = ICE_TIMEOUT_MS): Promise<void> {
     const onChange = () => {
       if (pc.iceGatheringState === 'complete') done();
     };
+    const checkQuiet = () => {
+      if (hasLocal && hasReflexive && Date.now() - lastCandidateAt >= 1200) done();
+      else quiet = window.setTimeout(checkQuiet, 300);
+    };
+    const onCandidate = (ev: RTCPeerConnectionIceEvent) => {
+      const c = ev.candidate;
+      if (!c) return;
+      lastCandidateAt = Date.now();
+      const typ = c.type || /typ (host|srflx|relay|prflx)/.exec(c.candidate || '')?.[1] || '';
+      if (typ === 'srflx' || typ === 'relay') hasReflexive = true;
+      else hasLocal = true;
+      if (quiet === null) quiet = window.setTimeout(checkQuiet, 300);
+    };
     const cleanup = () => {
       clearTimeout(timer);
+      if (quiet !== null) clearTimeout(quiet);
       pc.removeEventListener('icegatheringstatechange', onChange);
+      pc.removeEventListener('icecandidate', onCandidate);
     };
     pc.addEventListener('icegatheringstatechange', onChange);
+    pc.addEventListener('icecandidate', onCandidate);
   });
 }
 
@@ -172,7 +214,7 @@ export default function CallsScreen({
   };
 
   const createPeer = useCallback(
-    async (stream: MediaStream): Promise<RTCPeerConnection> => {
+    async (stream: MediaStream, initiator: boolean): Promise<RTCPeerConnection> => {
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
       for (const track of stream.getTracks()) {
         if (track.kind === 'video') track.contentHint = 'motion';
@@ -194,8 +236,15 @@ export default function CallsScreen({
         }
         if (pc.connectionState === 'disconnected') setStatus('connecting');
       };
-      const channel = pc.createDataChannel('chat');
-      bindChannel(channel);
+      // Канал чата создаёт ТОЛЬКО инициатор; принимающий привязывается через
+      // ondatachannel. Раньше канал создавали оба — каналы не стыковались и
+      // чат не открывался.
+      if (initiator) {
+        const channel = pc.createDataChannel('chat');
+        bindChannel(channel);
+      } else {
+        pc.ondatachannel = (ev) => bindChannel(ev.channel);
+      }
       return pc;
     },
     [toast]
@@ -261,7 +310,7 @@ export default function CallsScreen({
       const stream = await ensureMedia();
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
       setStatus('connecting');
-      const pc = await createPeer(stream);
+      const pc = await createPeer(stream, true);
       pcRef.current = pc;
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
@@ -278,7 +327,10 @@ export default function CallsScreen({
   const attachAnswer = async (codeArg?: string) => {
     try {
       const desc = decodeDesc(codeArg ?? incomingAnswer);
-      if (!desc || desc.type !== 'answer' || !pcRef.current) {
+      if (!desc) {
+        throw new Error('QR не распознан — это не код-ответ. Отсканируйте QR, который показывает партнёр после вашего приглашения.');
+      }
+      if (desc.type !== 'answer' || !pcRef.current) {
         throw new Error('Код-ответ не подошёл — он должен быть ответом именно на ваш код приглашения.');
       }
       await pcRef.current.setRemoteDescription(desc);
@@ -294,11 +346,11 @@ export default function CallsScreen({
     try {
       const desc = decodeDesc(codeArg ?? incomingInvite);
       if (!desc || desc.type !== 'offer') {
-        throw new Error('Приглашение не подошло — запросите свежий код у партнёра.');
+        throw new Error('QR не распознан — это не код приглашения. Отсканируйте QR из «📣 Создать звонок» партнёра.');
       }
       const stream = await ensureMedia();
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-      const pc = await createPeer(stream);
+      const pc = await createPeer(stream, false);
       pcRef.current = pc;
       await pc.setRemoteDescription(desc);
       const answer = await pc.createAnswer();
@@ -511,7 +563,7 @@ export default function CallsScreen({
             📋 Копировать код приглашения
           </Btn>
           <div className="flex flex-col items-center gap-1.5 rounded-xl bg-white p-3">
-            <QRCodeSVG value={inviteCode} size={252} level="L" bgColor="#ffffff" fgColor="#111827" />
+            <QRCodeSVG value={inviteCode} size={280} marginSize={2} level="L" bgColor="#ffffff" fgColor="#111827" />
             <div className="text-center text-[11px] font-semibold text-gray-700">
               QR приглашения — партнёр в «📞 Звонки» жмёт «📷 Отсканировать QR приглашения»
             </div>
@@ -552,7 +604,7 @@ export default function CallsScreen({
             📋 Копировать код-ответ
           </Btn>
           <div className="flex flex-col items-center gap-1.5 rounded-xl bg-white p-3">
-            <QRCodeSVG value={answerCode} size={252} level="L" bgColor="#ffffff" fgColor="#111827" />
+            <QRCodeSVG value={answerCode} size={280} marginSize={2} level="L" bgColor="#ffffff" fgColor="#111827" />
             <div className="text-center text-[11px] font-semibold text-gray-700">
               QR код-ответа — инициатор жмёт «📷 Сосканировать код-ответ партнёра»
             </div>
@@ -639,13 +691,14 @@ export default function CallsScreen({
       <Card>
         <div className="mb-1.5 text-[14px] font-bold text-gray-200">ℹ️ Как это работает</div>
         <ol className="list-decimal space-y-1 pl-4 text-[12px] leading-relaxed text-gray-400">
-          <li>Один создаёт звонок и передаёт код приглашения любым способом.</li>
-          <li>Второй вставляет код, получает код-ответ и отправляет его обратно.</li>
-          <li>Соединение прямое: видео, звук и чат идут между устройствами.</li>
+          <li>Один жмёт «📣 Создать звонок» и показывает QR приглашения.</li>
+          <li>Второй в «📞 Звонки» жмёт «📷 Отсканировать QR приглашения», наводит камеру — и показывает QR код-ответа.</li>
+          <li>Первый жмёт «📷 Сосканировать код-ответ партнёра» — связь установлена: видео, звук, чат.</li>
         </ol>
         <p className="mt-2 text-[12px] text-gray-500">
-          В одной локальной сети работает даже без интернета. Для разных сетей нужен интернет
-          (STUN). Видео до 1080p/30, звук 48 кГц с подавлением шума.
+          В одной сети работает даже без интернета; между разными сетями помогает STUN/TURN.
+          Видео до 1080p/30, звук 48 кГц с подавлением шума. Если соединение не прошло —
+          создайте звонок заново: QR-коды одноразовые.
         </p>
       </Card>
       <div className="pb-2" />
