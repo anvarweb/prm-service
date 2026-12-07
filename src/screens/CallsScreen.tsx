@@ -114,6 +114,8 @@ interface ChatMsg {
   text: string;
   self: boolean;
   time: string;
+  ok?: boolean; // доставлено в канал
+  sys?: boolean; // служебное — рисуем пилюлей по центру
 }
 
 let chatIdSeq = 1;
@@ -150,6 +152,24 @@ export default function CallsScreen({
   const [chatMsgs, setChatMsgs] = useState<ChatMsg[]>([]);
   const [chatInput, setChatInput] = useState('');
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const chatInputRef = useRef<HTMLInputElement | null>(null);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [emojiCat, setEmojiCat] = useState(0);
+
+  const insertEmoji = (e: string) => {
+    const el = chatInputRef.current;
+    if (el && typeof el.selectionStart === 'number') {
+      const s = el.selectionStart;
+      const t = el.selectionEnd ?? s;
+      setChatInput(chatInput.slice(0, s) + e + chatInput.slice(t));
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(s + e.length, s + e.length);
+      });
+    } else {
+      setChatInput((v) => v + e);
+    }
+  };
 
   useEffect(() => {
     setContacts(loadUsers().filter((u) => u.id !== currentUserId));
@@ -252,7 +272,8 @@ export default function CallsScreen({
 
   const bindChannel = (channel: RTCDataChannel) => {
     chatChannelRef.current = channel;
-    channel.onopen = () => setChatMsgs((m) => [...m, { id: chatIdSeq++, text: 'Соединение чата установлено', self: false, time: nowTime() }]);
+    channel.onopen = () =>
+      setChatMsgs((m) => [...m, { id: chatIdSeq++, text: 'Соединение чата установлено', self: false, time: nowTime(), sys: true }]);
     channel.onmessage = (ev) => {
       try {
         const o: unknown = JSON.parse(String(ev.data));
@@ -375,8 +396,14 @@ export default function CallsScreen({
       toast('Чат подключится после установления связи');
       return;
     }
-    ch.send(JSON.stringify({ t }));
-    setChatMsgs((m) => [...m, { id: chatIdSeq++, text: t, self: true, time: nowTime() }]);
+    // RTCDataChannel.send ничего не возвращает (void): успех фиксируем через try/catch
+    let ok = true;
+    try {
+      ch.send(JSON.stringify({ t }));
+    } catch {
+      ok = false;
+    }
+    setChatMsgs((m) => [...m, { id: chatIdSeq++, text: t, self: true, time: nowTime(), ok }]);
     setChatInput('');
   };
 
@@ -644,35 +671,116 @@ export default function CallsScreen({
         </Card>
       )}
 
-      {/* Чат */}
+      {/* Чат — как в Viber: пузыри, время, галочка, панель смайликов */}
       {(inCall || status === 'connected') && (
-        <Card className="space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="text-[14px] font-bold text-gray-200">💬 Чат</div>
-            <div className={cx('text-[11px] font-bold', chatChannelRef.current?.readyState === 'open' ? 'text-emerald-400' : 'text-gray-500')}>
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between border-b border-gray-800 pb-1.5">
+            <div className="min-w-0 truncate text-[14px] font-bold text-gray-200">
+              💬 Чат{partner ? ` · ${partner}` : ''}
+            </div>
+            <div
+              className={cx(
+                'shrink-0 text-[11px] font-bold',
+                chatChannelRef.current?.readyState === 'open' ? 'text-emerald-400' : 'text-gray-500'
+              )}
+            >
               {chatChannelRef.current?.readyState === 'open' ? 'онлайн' : 'ожидание соединения'}
             </div>
           </div>
-          <div className="h-40 space-y-1.5 overflow-y-auto rounded-xl border border-gray-800 bg-gray-950 p-2">
-            {chatMsgs.length === 0 && <div className="text-center text-[12px] text-gray-600">Сообщений пока нет</div>}
-            {chatMsgs.map((m) => (
-              <div key={m.id} className={cx('flex', m.self ? 'justify-end' : 'justify-start')}>
-                <div
-                  className={cx(
-                    'max-w-[80%] rounded-xl px-2.5 py-1.5 text-[13px]',
-                    m.self ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-100'
-                  )}
-                >
-                  {m.text}
-                  <div className="mt-0.5 text-right text-[9px] opacity-60">{m.time}</div>
-                </div>
+          <div className="mt-2 h-56 space-y-1.5 overflow-y-auto rounded-xl bg-gray-950 p-2.5">
+            {chatMsgs.length === 0 && (
+              <div className="flex h-full items-center justify-center text-center text-[12px] text-gray-600">
+                Сообщений пока нет — напишите первое 👇
               </div>
-            ))}
+            )}
+            {chatMsgs.length > 0 && (
+              <div className="flex justify-center">
+                <span className="rounded-full bg-gray-800/80 px-2.5 py-0.5 text-[10px] font-bold text-gray-400">Сегодня</span>
+              </div>
+            )}
+            {chatMsgs.map((m) =>
+              m.sys ? (
+                <div key={m.id} className="flex justify-center">
+                  <span className="rounded-full bg-gray-800/70 px-2.5 py-0.5 text-[10px] font-semibold text-gray-400">
+                    {m.text} · {m.time}
+                  </span>
+                </div>
+              ) : (
+                <div key={m.id} className={cx('flex', m.self ? 'justify-end' : 'justify-start')}>
+                  <div
+                    className={cx(
+                      'max-w-[78%] rounded-2xl px-2.5 py-1.5 text-[13px] leading-snug shadow',
+                      m.self
+                        ? 'rounded-br-md bg-[#665cac] text-white'
+                        : 'rounded-bl-md bg-gray-800 text-gray-100'
+                    )}
+                  >
+                    <div className="whitespace-pre-wrap break-words">{m.text}</div>
+                    <div
+                      className={cx(
+                        'mt-0.5 flex items-center justify-end gap-1 text-[9px]',
+                        m.self ? 'text-white/70' : 'text-gray-500'
+                      )}
+                    >
+                      <span>{m.time}</span>
+                      {m.self && <span>{m.ok ? '✓' : '⏳'}</span>}
+                    </div>
+                  </div>
+                </div>
+              )
+            )}
             <div ref={chatEndRef} />
           </div>
-          <div className="flex gap-2">
+
+          {/* Панель смайликов — как в Viber: категории + сетка */}
+          {emojiOpen && (
+            <div className="mt-2 rounded-xl border border-gray-800 bg-gray-950">
+              <div className="flex gap-0.5 overflow-x-auto border-b border-gray-800 px-1.5 py-1">
+                {EMOJI_CATEGORIES.map((c, ci) => (
+                  <button
+                    key={c.label}
+                    type="button"
+                    aria-label={c.label}
+                    onClick={() => setEmojiCat(ci)}
+                    className={cx(
+                      'shrink-0 rounded-lg px-2 py-1 text-[18px]',
+                      emojiCat === ci ? 'bg-gray-800' : 'opacity-60 hover:opacity-100'
+                    )}
+                  >
+                    {c.icon}
+                  </button>
+                ))}
+              </div>
+              <div className="grid max-h-36 grid-cols-8 gap-0.5 overflow-y-auto p-1.5">
+                {EMOJI_CATEGORIES[emojiCat].items.map((e, ei) => (
+                  <button
+                    key={`${e}-${ei}`}
+                    type="button"
+                    className="rounded-md py-1 text-[20px] hover:bg-gray-800"
+                    onClick={() => insertEmoji(e)}
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-2 flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="Смайлики"
+              onClick={() => setEmojiOpen((v) => !v)}
+              className={cx(
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[20px]',
+                emojiOpen ? 'bg-[#665cac] text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+              )}
+            >
+              😊
+            </button>
             <input
-              className="field-input flex-1"
+              ref={chatInputRef}
+              className="field-input flex-1 !rounded-full"
               placeholder="Сообщение…"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
@@ -680,9 +788,14 @@ export default function CallsScreen({
                 if (e.key === 'Enter') sendChat();
               }}
             />
-            <Btn variant="primary" className="!px-4" onClick={sendChat}>
+            <button
+              type="button"
+              aria-label="Отправить"
+              onClick={sendChat}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-[16px] text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-500"
+            >
               ➤
-            </Btn>
+            </button>
           </div>
         </Card>
       )}
@@ -724,6 +837,67 @@ function nowTime(): string {
   const d = new Date();
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
+
+// Категории смайликов для панели чата (как в Viber)
+const EMOJI_CATEGORIES: Array<{ icon: string; label: string; items: string[] }> = [
+  {
+    icon: '😀',
+    label: 'Смайлы',
+    items: [
+      '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '😊', '😇', '🙂', '😉', '😍', '🥰', '😘', '😗',
+      '😎', '🤩', '🥳', '😏', '😒', '😞', '😔', '😟', '😕', '🙁', '😢', '😭', '😤', '😠', '😡', '🤬',
+      '🤯', '😳', '🥵', '🥶', '😱', '😨', '😰', '😥', '😓', '🤗', '🤔', '🤭', '🤫', '😴', '🤤', '😵',
+      '🤐', '🥴', '🤢', '🤮', '🤧', '😷', '🤒', '🤕', '🤑', '🤠', '😈', '👻', '💀', '🤖', '🎃', '🤡',
+    ],
+  },
+  {
+    icon: '👋',
+    label: 'Жесты',
+    items: [
+      '👋', '🤚', '✋', '🖖', '👌', '🤌', '✌️', '🤞', '🤟', '🤘', '🤙', '👈', '👉', '👆', '👇', '☝️',
+      '👍', '👎', '✊', '👊', '🤛', '🤜', '👏', '🙌', '👐', '🤲', '🤝', '🙏', '💪', '🦾', '✍️', '💅',
+      '🤳', '💤', '🫡', '🫶', '👀', '🧠', '🦷', '👅', '👄', '🫦', '👶', '🧑', '👮', '🕵️', '💼', '🧑‍✈️',
+    ],
+  },
+  {
+    icon: '❤️',
+    label: 'Сердца',
+    items: [
+      '❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔', '❣️', '💕', '💞', '💓', '💗', '💖',
+      '💘', '💝', '💟', '✨', '⭐', '🌟', '💫', '💥', '🔥', '💯', '🎉', '🎊', '🎈', '🎁', '🏆', '🥇',
+      '🌹', '🌸', '🌺', '🌻', '💐', '🌷', '🥀', '💍', '🎯', '🎆', '🎇', '🧨', '✅', '❌', '⚡', '☀️',
+    ],
+  },
+  {
+    icon: '🐶',
+    label: 'Животные',
+    items: [
+      '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔',
+      '🐧', '🐦', '🦅', '🦉', '🐴', '🦄', '🐝', '🐛', '🦋', '🐌', '🐞', '🐢', '🐍', '🐙', '🦑', '🦀',
+      '🐡', '🐠', '🦈', '🐬', '🐳', '🌵', '🌲', '🌳', '🌴', '🌱', '🍀', '☘️', '🐾', '🦴', '🦚', '🦜',
+    ],
+  },
+  {
+    icon: '🍔',
+    label: 'Еда',
+    items: [
+      '🍏', '🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🫐', '🍒', '🍑', '🥭', '🍍', '🥥', '🥝',
+      '🍅', '🥑', '🥦', '🌽', '🥕', '🥔', '🍞', '🥐', '🥖', '🧀', '🥚', '🍳', '🥞', '🥓', '🍔', '🍟',
+      '🍕', '🌭', '🥪', '🌮', '🌯', '🥗', '🍝', '🍜', '🍲', '🍣', '🍱', '🍚', '🍰', '🎂', '🍩', '🍪',
+      '☕', '🍵', '🍺', '🍻', '🥤', '🧃', '💧', '🥛', '🫖', '🍬', '🍫', '🍿', '🧁', '🍦', '🍯', '🥟',
+    ],
+  },
+  {
+    icon: '⚽',
+    label: 'Разное',
+    items: [
+      '⚽', '🏀', '🏈', '⚾', '🎾', '🏐', '🏉', '🎱', '🏓', '🏸', '🥊', '🥋', '⛳', '🎣', '🎿', '🛷',
+      '🎯', '🎮', '🕹️', '🎲', '🧩', '🚗', '✈️', '🚁', '🛫', '🛬', '🚌', '🏠', '🏢', '🏥', '🏦', '🏨',
+      '🏪', '🏫', '💼', '📱', '💻', '⌚', '🎧', '📷', '🔋', '💡', '🔧', '🛠️', '🕐', '⏰', '📞', '💬',
+      '✅', '❌', '⚠️', '❗', '❓', '🛄', '🛃', '🛂', '🛅', '🧳', '💺', '🛩️', '🌧️', '❄️', '☀️', '🌙',
+    ],
+  },
+];
 
 function initials(u: User): string {
   const a = (u.firstName || ' ').trim().charAt(0).toUpperCase();
