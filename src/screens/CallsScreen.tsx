@@ -141,8 +141,6 @@ export default function CallsScreen({
 
   const [inviteCode, setInviteCode] = useState('');
   const [answerCode, setAnswerCode] = useState('');
-  const [incomingInvite, setIncomingInvite] = useState('');
-  const [incomingAnswer, setIncomingAnswer] = useState('');
   const [scanOpen, setScanOpen] = useState(false);
   const [scanTarget, setScanTarget] = useState<'invite' | 'answer'>('invite');
 
@@ -307,24 +305,12 @@ export default function CallsScreen({
     setCamOn(true);
     setInviteCode('');
     setAnswerCode('');
-    setIncomingInvite('');
-    setIncomingAnswer('');
   }, [stopMedia]);
 
   useEffect(() => () => resetCall(), [resetCall]);
 
-  // ---------- Действия ----------
-
-  const startLocal = async () => {
-    try {
-      const stream = await ensureMedia();
-      if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-      setStatus('local');
-      toast('Камера включена');
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Камера недоступна');
-    }
-  };
+  // Кнопка «🎥 Включить камеру» убрана по просьбе: камера включается сама при
+  // создании звонка / сканировании QR.
 
   const createInvite = async () => {
     try {
@@ -347,7 +333,7 @@ export default function CallsScreen({
 
   const attachAnswer = async (codeArg?: string) => {
     try {
-      const desc = decodeDesc(codeArg ?? incomingAnswer);
+      const desc = decodeDesc(codeArg ?? '');
       if (!desc) {
         throw new Error('QR не распознан — это не код-ответ. Отсканируйте QR, который показывает партнёр после вашего приглашения.');
       }
@@ -355,7 +341,6 @@ export default function CallsScreen({
         throw new Error('Код-ответ не подошёл — он должен быть ответом именно на ваш код приглашения.');
       }
       await pcRef.current.setRemoteDescription(desc);
-      setIncomingAnswer('');
       setStatus('connecting');
       setMode('p2p');
     } catch (e) {
@@ -365,7 +350,7 @@ export default function CallsScreen({
 
   const acceptInvite = async (codeArg?: string) => {
     try {
-      const desc = decodeDesc(codeArg ?? incomingInvite);
+      const desc = decodeDesc(codeArg ?? '');
       if (!desc || desc.type !== 'offer') {
         throw new Error('QR не распознан — это не код приглашения. Отсканируйте QR из «📣 Создать звонок» партнёра.');
       }
@@ -379,7 +364,6 @@ export default function CallsScreen({
       await waitIce(pc);
       if (!pc.localDescription) throw new Error('no local desc');
       setAnswerCode(encodeDesc(pc.localDescription));
-      setIncomingInvite('');
       setStatus('connecting');
       setMode('p2p');
     } catch (e) {
@@ -428,15 +412,6 @@ export default function CallsScreen({
   const endCall = () => {
     resetCall();
     toast('Звонок завершён');
-  };
-
-  const copyCode = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(`${label} скопирован`);
-    } catch {
-      toast('Не удалось скопировать — выделите вручную');
-    }
   };
 
   const statusLine =
@@ -539,22 +514,12 @@ export default function CallsScreen({
         </div>
       )}
 
-      {/* Режим none */}
+      {/* Режим none — добавит собеседника в два касания, только QR */}
       {mode === 'none' && (
         <Card className="space-y-2">
-          <Btn variant="primary" className="w-full" onClick={() => void startLocal()}>
-            🎥 Включить камеру
+          <Btn variant="primary" className="w-full" onClick={() => void createInvite()}>
+            📣 Создать звонок — показать QR
           </Btn>
-          <Btn variant="default" className="w-full" onClick={() => void createInvite()}>
-            📣 Создать звонок
-          </Btn>
-          <div className="pt-1 text-[12px] font-bold text-gray-400">📥 Присоединиться по коду приглашения</div>
-          <textarea
-            className="field-input h-20 font-mono text-[11px]"
-            placeholder="Вставьте код приглашения — или отсканируйте QR камерой"
-            value={incomingInvite}
-            onChange={(e) => setIncomingInvite(e.target.value)}
-          />
           <Btn
             variant="default"
             className="w-full"
@@ -563,56 +528,32 @@ export default function CallsScreen({
               setScanOpen(true);
             }}
           >
-            📷 Отсканировать QR приглашения
-          </Btn>
-          <Btn
-            variant="default"
-            className="w-full"
-            disabled={!incomingInvite.trim()}
-            onClick={() => void acceptInvite()}
-          >
-            📥 Подключиться к коду
+            📷 Подключиться по QR собеседника
           </Btn>
         </Card>
       )}
 
-      {/* Коды инициатора */}
+      {/* Инициатор: показывает QR приглашения */}
       {mode === 'inviter' && (
         <Card className="space-y-2">
-          <div className="text-[14px] font-bold text-gray-200">Код приглашения готов</div>
-          <textarea
-            readOnly
-            className="field-input h-24 font-mono text-[11px]"
-            value={inviteCode}
-            onClick={(e) => (e.target as HTMLTextAreaElement).select()}
-          />
-          <Btn variant="default" className="w-full" onClick={() => void copyCode(inviteCode, 'Код приглашения')}>
-            📋 Копировать код приглашения
-          </Btn>
+          <div className="text-[14px] font-bold text-gray-200">
+            Покажите этот QR собеседнику — он подключится камерой
+          </div>
           <div className="flex flex-col items-center gap-1.5 rounded-xl bg-white p-3">
             <QRCodeSVG value={inviteCode} size={280} marginSize={2} level="L" bgColor="#ffffff" fgColor="#111827" />
             <div className="text-center text-[11px] font-semibold text-gray-700">
-              QR приглашения — партнёр в «📞 Звонки» жмёт «📷 Отсканировать QR приглашения»
+              QR приглашения — собеседник жмёт «📷 Подключиться по QR собеседника»
             </div>
           </div>
           <Btn
-            variant="default"
+            variant="primary"
             className="w-full"
             onClick={() => {
               setScanTarget('answer');
               setScanOpen(true);
             }}
           >
-            📷 Сосканировать код-ответ партнёра
-          </Btn>
-          <textarea
-            className="field-input h-16 font-mono text-[11px]"
-            placeholder="Вставьте код-ответ партнёра"
-            value={incomingAnswer}
-            onChange={(e) => setIncomingAnswer(e.target.value)}
-          />
-          <Btn variant="primary" className="w-full" disabled={!incomingAnswer.trim()} onClick={() => void attachAnswer()}>
-            🔗 Подключить
+            📷 Сосканировать код-ответ собеседника
           </Btn>
         </Card>
       )}
@@ -620,20 +561,13 @@ export default function CallsScreen({
       {/* Код-ответ для принимающего (показываем, пока соединение не установлено) */}
       {answerCode && status !== 'connected' && (
         <Card className="space-y-2">
-          <div className="text-[14px] font-bold text-gray-200">Код-ответ готов</div>
-          <textarea
-            readOnly
-            className="field-input h-24 font-mono text-[11px]"
-            value={answerCode}
-            onClick={(e) => (e.target as HTMLTextAreaElement).select()}
-          />
-          <Btn variant="default" className="w-full" onClick={() => void copyCode(answerCode, 'Код-ответ')}>
-            📋 Копировать код-ответ
-          </Btn>
+          <div className="text-[14px] font-bold text-gray-200">
+            Покажите этот QR инициатору звонка
+          </div>
           <div className="flex flex-col items-center gap-1.5 rounded-xl bg-white p-3">
             <QRCodeSVG value={answerCode} size={280} marginSize={2} level="L" bgColor="#ffffff" fgColor="#111827" />
             <div className="text-center text-[11px] font-semibold text-gray-700">
-              QR код-ответа — инициатор жмёт «📷 Сосканировать код-ответ партнёра»
+              QR код-ответа — инициатор жмёт «📷 Сосканировать код-ответ собеседника»
             </div>
           </div>
         </Card>
@@ -804,9 +738,9 @@ export default function CallsScreen({
       <Card>
         <div className="mb-1.5 text-[14px] font-bold text-gray-200">ℹ️ Как это работает</div>
         <ol className="list-decimal space-y-1 pl-4 text-[12px] leading-relaxed text-gray-400">
-          <li>Один жмёт «📣 Создать звонок» и показывает QR приглашения.</li>
-          <li>Второй в «📞 Звонки» жмёт «📷 Отсканировать QR приглашения», наводит камеру — и показывает QR код-ответа.</li>
-          <li>Первый жмёт «📷 Сосканировать код-ответ партнёра» — связь установлена: видео, звук, чат.</li>
+          <li>Один жмёт «📣 Создать звонок — показать QR» и показывает QR собеседнику.</li>
+          <li>Второй в «📞 Звонки» жмёт «📷 Подключиться по QR собеседника», наводит камеру — и сразу показывает свой QR.</li>
+          <li>Первый жмёт «📷 Сосканировать код-ответ собеседника» — связь установлена: видео, звук, чат.</li>
         </ol>
         <p className="mt-2 text-[12px] text-gray-500">
           В одной сети работает даже без интернета; между разными сетями помогает STUN/TURN.
@@ -821,10 +755,8 @@ export default function CallsScreen({
         onScan={(text) => {
           setScanOpen(false);
           if (scanTarget === 'invite') {
-            setIncomingInvite(text);
             void acceptInvite(text);
           } else {
-            setIncomingAnswer(text);
             void attachAnswer(text);
           }
         }}
