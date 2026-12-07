@@ -420,7 +420,7 @@ function MainApp({
       {/* Шапка */}
       <header className="sticky top-0 z-40 bg-gradient-to-r from-indigo-700 to-indigo-600 px-3 py-2 shadow-lg">
         <div className="mx-auto flex max-w-lg items-center gap-2.5">
-          <img src="/images/prm-logo.png" alt="PRM" className="h-7 rounded-lg bg-white/95 p-0.5" />
+          <img src="images/prm-logo.png" alt="PRM ASSISTANCE" className="h-7 rounded-lg" />
           <div className="min-w-0 flex-1">
             <div className="text-[16px] font-extrabold leading-tight text-white">✈️ PRM Service</div>
             <div className="truncate text-[11px] text-indigo-100">
